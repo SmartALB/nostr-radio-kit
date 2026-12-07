@@ -290,7 +290,12 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
         }
 
         val lower = text.lowercase()
-        if (lower.contains("lautsprecher gewechselt") || lower.contains("lautsprecher auf") || lower.contains("nicht erreichbar")) {
+        if (
+            lower.contains("lautsprecher gewechselt") ||
+            lower.contains("lautsprecher auf") ||
+            lower.contains("nicht erreichbar") ||
+            lower.contains("läuft über")
+        ) {
             scope.launch {
                 delay(400)
                 sendRadioCommand("speakers", silentBusy = true)
