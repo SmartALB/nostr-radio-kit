@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -117,6 +119,14 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = DarkPalette) {
                 RadioRemoteScreen(radioClient = radioClient)
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val s = radioClient.state.value
+        if (s.botNpub.isNotBlank() && s.connectedRelays == 0 && !s.isConnecting) {
+            radioClient.connect()
         }
     }
 
@@ -514,7 +524,10 @@ private fun SettingsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Nostr-Verbindung", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
                     text = "Eigener App-Key (npub) — im Bot als chat-User freischalten:",
                     style = MaterialTheme.typography.labelMedium,

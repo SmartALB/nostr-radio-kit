@@ -82,6 +82,22 @@ object RadioStations {
         return if (result.size >= 2 || text.contains("Verfügbare Sender", ignoreCase = true)) result else emptyList()
     }
 
+    fun matchStationInReply(text: String, stations: List<RadioStation>): RadioStation? {
+        val lower = text.lowercase()
+        // Match longest station name first so "1LIVE DIGGI" beats "1LIVE" and
+        // "Deutschlandfunk Nova" beats "Deutschlandfunk".
+        val byName = stations
+            .sortedByDescending { it.name.length }
+            .firstOrNull { lower.contains(it.name.lowercase()) }
+        if (byName != null) return byName
+        // Fallback: whole-token ID match, longest first.
+        return stations
+            .sortedByDescending { it.id.length }
+            .firstOrNull { st ->
+                Regex("""(?<![a-z0-9])${Regex.escape(st.id.lowercase())}(?![a-z0-9])""").containsMatchIn(lower)
+            }
+    }
+
     fun toJson(stations: List<RadioStation>): String {
         val arr = JSONArray()
         for (st in stations) {

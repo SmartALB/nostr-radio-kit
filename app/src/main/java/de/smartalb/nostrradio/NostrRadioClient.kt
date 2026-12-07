@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.nostrdevkit.sdk.Client
 import org.nostrdevkit.sdk.ClientNotification
 import org.nostrdevkit.sdk.EventBuilder
@@ -57,6 +56,7 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
     private var client: Client? = null
     private var listenerJob: Job? = null
     private var statusJob: Job? = null
+    private var sendingTimeoutJob: Job? = null
     private var botPubkey: PublicKey? = null
     private val seenEventIds = Collections.synchronizedSet(HashSet<String>())
     @Volatile
@@ -146,10 +146,12 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
             }
 
             if (targetBot == null) {
+                val invalidInput = prefs.botNpub.isNotBlank()
                 _state.update {
                     it.copy(
                         isConnecting = false,
-                        connectionLabel = "Bot-npub fehlt",
+                        connectionLabel = if (invalidInput) "Ungültiger Bot-npub" else "Bot-npub fehlt",
+                        lastError = if (invalidInput) "Der eingetragene Bot-npub ist ungültig." else null,
                     )
                 }
                 return@launch
@@ -300,10 +302,9 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
         val isRunning = lower.contains("läuft") && !isStopped
 
         val currentStations = _state.value.stations
-        val matchedStation = currentStations.firstOrNull { st ->
-            lower.contains(st.name.lowercase()) || lower.contains(st.id.lowercase())
-        }?.name
+        val matchedStation = RadioStations.matchStationInReply(text, currentStations)?.name
 
+        sendingTimeoutJob?.cancel()
         _state.update { current ->
             current.copy(
                 isSending = false,
@@ -363,7 +364,8 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                     }
                 } else {
                     // Safety fallback: clear spinner if no reply arrives within 12s.
-                    launch {
+                    sendingTimeoutJob?.cancel()
+                    sendingTimeoutJob = scope.launch {
                         delay(12_000)
                         _state.update { cur -> if (cur.isSending) cur.copy(isSending = false) else cur }
                     }

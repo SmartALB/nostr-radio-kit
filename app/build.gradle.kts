@@ -12,8 +12,8 @@ android {
         applicationId = "de.smartalb.nostrradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
     }
 
     buildTypes {
@@ -52,4 +52,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.nostrdevkit:nostr-sdk:0.45.2")
+
+    testImplementation("junit:junit:4.13.2")
 }
