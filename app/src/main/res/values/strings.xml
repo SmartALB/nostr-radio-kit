@@ -44,4 +44,11 @@
     <string name="toast_new_key_generated">New app key generated. Authorize the new npub in your bridge.</string>
     <string name="clip_app_npub">App npub</string>
     <string name="clip_bot_command">Bot command</string>
+
+    <string name="widget_description">Quick Start, Stop, and Volume controls for Nostr Radio</string>
+    <string name="widget_ready">Tap to control</string>
+    <string name="widget_sending">Sending…</string>
+    <string name="widget_sent">Sent: %1$s</string>
+    <string name="widget_not_configured">Configure bot npub in app</string>
+    <string name="widget_failed">Send failed</string>
 </resources>

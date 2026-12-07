@@ -44,4 +44,11 @@
     <string name="toast_new_key_generated">Neuer App-Key erzeugt. Bitte neuen npub im Bot freischalten.</string>
     <string name="clip_app_npub">App-npub</string>
     <string name="clip_bot_command">Bot-Befehl</string>
+
+    <string name="widget_description">Schnellsteuerung (Start, Stop, Lautstärke) für Nostr Radio</string>
+    <string name="widget_ready">Bereit</string>
+    <string name="widget_sending">Sende…</string>
+    <string name="widget_sent">Gesendet: %1$s</string>
+    <string name="widget_not_configured">Bot-npub in App eintragen</string>
+    <string name="widget_failed">Senden fehlgeschlagen</string>
 </resources>
