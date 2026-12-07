@@ -1,0 +1,609 @@
+package de.smartalb.nostrradio
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Bundle
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+private val DarkPalette = darkColorScheme(
+    primary = Color(0xFF8B6EFF),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF2B2250),
+    onPrimaryContainer = Color(0xFFE7DEFF),
+    secondary = Color(0xFF4FD1C5),
+    background = Color(0xFF0E111A),
+    surface = Color(0xFF161B28),
+    surfaceVariant = Color(0xFF1F2638),
+    onBackground = Color(0xFFEDF0F7),
+    onSurface = Color(0xFFEDF0F7),
+    onSurfaceVariant = Color(0xFF9BA5BE),
+    error = Color(0xFFFF6B6B),
+)
+
+class MainActivity : ComponentActivity() {
+    private lateinit var prefs: RadioPrefs
+    private lateinit var radioClient: NostrRadioClient
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        prefs = RadioPrefs(applicationContext)
+        radioClient = NostrRadioClient(prefs)
+        radioClient.connect()
+
+        setContent {
+            MaterialTheme(colorScheme = DarkPalette) {
+                RadioRemoteScreen(radioClient = radioClient)
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (prefs.hardwareVolumeKeys && radioClient.state.value.botNpub.isNotBlank()) {
+            when (keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP -> {
+                    radioClient.sendRadioCommand("louder")
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                    radioClient.sendRadioCommand("quieter")
+                    return true
+                }
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        radioClient.close()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
+    val ui by radioClient.state.collectAsState()
+    val context = LocalContext.current
+    var showSettings by remember { mutableStateOf(ui.botNpub.isBlank()) }
+    var sliderValue by remember { mutableFloatStateOf(ui.volumePercent.toFloat()) }
+
+    LaunchedEffect(ui.volumePercent) {
+        sliderValue = ui.volumePercent.toFloat()
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Radio,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(26.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Nostr Radio", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                ui.connectedRelays > 0 -> Color(0xFF4ADE80)
+                                                ui.isConnecting -> Color(0xFFFBBF24)
+                                                else -> Color(0xFFF87171)
+                                            },
+                                        ),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = ui.connectionLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { radioClient.refreshAll() }) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Status & Sender aktualisieren")
+                    }
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Einstellungen")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Status / Now Playing Card
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (ui.isPlaying) "LÄUFT GERADE" else "STATUS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (ui.isPlaying) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = ui.activeStationName.ifBlank { "Nostr Radio" },
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            val activeStation = ui.stations.firstOrNull {
+                                it.name.equals(ui.activeStationName, ignoreCase = true)
+                            }
+                            Button(
+                                onClick = {
+                                    if (ui.isPlaying) {
+                                        radioClient.sendRadioCommand("stop")
+                                    } else {
+                                        val cmd = if (activeStation != null) "start ${activeStation.id}" else "start"
+                                        radioClient.sendRadioCommand(cmd)
+                                    }
+                                },
+                                colors = if (ui.isPlaying) {
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF3A1D26),
+                                        contentColor = Color(0xFFFF8A9B),
+                                    )
+                                } else {
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF173A2B),
+                                        contentColor = Color(0xFF4ADE80),
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (ui.isPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (ui.isPlaying) "Stop" else "Start",
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = ui.lastError ?: ui.lastMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (ui.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        if (ui.isSending || ui.isConnecting) {
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                            )
+                        }
+
+                        if (ui.speakers.isNotEmpty()) {
+                            Spacer(Modifier.height(12.dp))
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ui.speakers.forEach { sp ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (sp.selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                        border = if (sp.selected) {
+                                            BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { radioClient.sendRadioCommand("speaker ${sp.id}") },
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        if (sp.connected) Color(0xFF4ADE80) else Color(0xFF64748B),
+                                                    ),
+                                            )
+                                            Spacer(Modifier.width(7.dp))
+                                            Text(
+                                                text = sp.name,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = if (sp.selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (sp.selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Volume Control Card
+            item {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.VolumeUp,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Lautstärke", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                            }
+                            Text(
+                                text = "${sliderValue.roundToInt()} %",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            FilledTonalIconButton(
+                                onClick = { radioClient.sendRadioCommand("quieter") },
+                                modifier = Modifier.size(54.dp),
+                            ) {
+                                Icon(Icons.Rounded.Remove, contentDescription = "Leiser", modifier = Modifier.size(28.dp))
+                            }
+
+                            Slider(
+                                value = sliderValue,
+                                onValueChange = { sliderValue = it },
+                                onValueChangeFinished = {
+                                    val target = sliderValue.roundToInt().coerceIn(0, 100)
+                                    radioClient.sendRadioCommand("volume $target")
+                                },
+                                valueRange = 0f..100f,
+                                modifier = Modifier.weight(1f),
+                            )
+
+                            FilledTonalIconButton(
+                                onClick = { radioClient.sendRadioCommand("louder") },
+                                modifier = Modifier.size(54.dp),
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Lauter", modifier = Modifier.size(28.dp))
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(15, 25, 40, 60, 80).forEach { pct ->
+                                FilterChip(
+                                    selected = ui.volumePercent == pct,
+                                    onClick = {
+                                        sliderValue = pct.toFloat()
+                                        radioClient.sendRadioCommand("volume $pct")
+                                    },
+                                    label = { Text("$pct%", style = MaterialTheme.typography.labelMedium) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Station Categories (loaded dynamically from `radio list`)
+            ui.stations.groupBy { it.category }.forEach { (category, stations) ->
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = category.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 4.dp),
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            stations.forEach { station ->
+                                val isSelected = ui.activeStationName.equals(station.name, ignoreCase = true)
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                    border = if (isSelected) {
+                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
+                                    },
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { radioClient.sendRadioCommand("start ${station.id}") },
+                                ) {
+                                    Text(
+                                        text = station.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            ui = ui,
+            onDismiss = { showSettings = false },
+            onSave = { bot, relays, hwVol ->
+                radioClient.saveSettings(bot, relays, hwVol)
+                showSettings = false
+            },
+            onCopy = { label, value -> copyToClipboard(context, label, value) },
+            onRegenerateKey = {
+                radioClient.regenerateAppKey()
+                Toast.makeText(context, "Neuer App-Key erzeugt. Bitte neuen npub im Bot freischalten.", Toast.LENGTH_LONG).show()
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    ui: RadioUiState,
+    onDismiss: () -> Unit,
+    onSave: (botNpub: String, relaysCsv: String, hwVol: Boolean) -> Unit,
+    onCopy: (label: String, value: String) -> Unit,
+    onRegenerateKey: () -> Unit,
+) {
+    var botInput by remember(ui.botNpub) { mutableStateOf(ui.botNpub) }
+    var relaysInput by remember(ui.relaysCsv) { mutableStateOf(ui.relaysCsv) }
+    var hwVol by remember(ui.hardwareVolumeKeys) { mutableStateOf(ui.hardwareVolumeKeys) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nostr-Verbindung", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Eigener App-Key (npub) — im Bot als chat-User freischalten:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = ui.appNpub,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        modifier = Modifier.padding(10.dp),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = { onCopy("App-npub", ui.appNpub) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("npub", style = MaterialTheme.typography.labelMedium)
+                    }
+                    FilledTonalButton(
+                        onClick = { onCopy("Bot-Befehl", "users add ${ui.appNpub} chat") },
+                        modifier = Modifier.weight(1.3f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("users add …", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+
+                HorizontalDivider()
+
+                OutlinedTextField(
+                    value = botInput,
+                    onValueChange = { botInput = it },
+                    label = { Text("Bot-npub") },
+                    placeholder = { Text("npub1...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = relaysInput,
+                    onValueChange = { relaysInput = it },
+                    label = { Text("Relays (kommagetrennt)") },
+                    singleLine = false,
+                    maxLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Handy-Lautstärketasten nutzen", style = MaterialTheme.typography.bodySmall)
+                    Switch(checked = hwVol, onCheckedChange = { hwVol = it })
+                }
+
+                OutlinedButton(
+                    onClick = onRegenerateKey,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Neuen App-Key erzeugen", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(botInput, relaysInput, hwVol) }) {
+                Text("Speichern")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Abbrechen")
+            }
+        },
+    )
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "$label kopiert", Toast.LENGTH_SHORT).show()
+}
