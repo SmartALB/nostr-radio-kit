@@ -62,6 +62,8 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
     private val seenEventIds = Collections.synchronizedSet(HashSet<String>())
     @Volatile
     private var sessionStartedSec: Long = System.currentTimeMillis() / 1000L
+    @Volatile
+    private var receivedAnyBotReply: Boolean = false
 
     init {
         refreshConfigState()
@@ -121,6 +123,7 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
         prefs.appNsec = fresh.secretKey().toBech32()
         keys = fresh
         seenEventIds.clear()
+        receivedAnyBotReply = false
         refreshConfigState()
         connect()
     }
@@ -209,6 +212,15 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
                     sendRadioCommand("speakers", silentBusy = true)
                     delay(500)
                     sendRadioCommand("list", silentBusy = true)
+                    delay(7_000)
+                    if (!receivedAnyBotReply && _state.value.connectedRelays > 0) {
+                        _state.update { cur ->
+                            cur.copy(
+                                isSending = false,
+                                lastError = context.getString(R.string.msg_no_bot_reply),
+                            )
+                        }
+                    }
                 }
 
                 val notifications = c.notifications()
@@ -276,11 +288,14 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
     }
 
     private fun applyBotReply(text: String) {
+        receivedAnyBotReply = true
+        sendingTimeoutJob?.cancel()
         val parsedSpeakers = RadioStations.parseSpeakersFromBotReply(text)
         if (parsedSpeakers.isNotEmpty()) {
             _state.update { current ->
                 current.copy(
                     isSending = false,
+                    lastError = null,
                     speakers = parsedSpeakers,
                 )
             }
@@ -293,6 +308,7 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
             _state.update { current ->
                 current.copy(
                     isSending = false,
+                    lastError = null,
                     stations = parsedStations,
                 )
             }
@@ -388,11 +404,20 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
                         )
                     }
                 } else {
-                    // Safety fallback: clear spinner if no reply arrives within 12s.
+                    // Safety fallback: show a clear hint if no reply arrives within 8s.
                     sendingTimeoutJob?.cancel()
                     sendingTimeoutJob = scope.launch {
-                        delay(12_000)
-                        _state.update { cur -> if (cur.isSending) cur.copy(isSending = false) else cur }
+                        delay(8_000)
+                        _state.update { cur ->
+                            if (cur.isSending) {
+                                cur.copy(
+                                    isSending = false,
+                                    lastError = context.getString(R.string.msg_no_bot_reply),
+                                )
+                            } else {
+                                cur
+                            }
+                        }
                     }
                 }
             } catch (e: Exception) {
