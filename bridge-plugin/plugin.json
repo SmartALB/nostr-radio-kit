@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "name": "radio",
+  "description": "Bluetooth internet radio controller",
+  "executable": "radio_plugin.py",
+  "triggers": ["radio", "/radio"],
+  "requires_totp": false,
+  "timeout_seconds": 30
+}

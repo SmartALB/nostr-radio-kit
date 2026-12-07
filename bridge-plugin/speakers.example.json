@@ -1,0 +1,15 @@
+{
+  "default": "livingroom",
+  "speakers": {
+    "livingroom": {
+      "name": "Living Room Speaker",
+      "mac": "AA:BB:CC:11:22:33",
+      "aliases": ["1", "living"]
+    },
+    "kitchen": {
+      "name": "Kitchen Speaker",
+      "mac": "AA:BB:CC:44:55:66",
+      "aliases": ["2", "kitchen"]
+    }
+  }
+}
