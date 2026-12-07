@@ -87,7 +87,17 @@ Any custom backend implementing this plain NIP-17 text protocol works with the A
 Requires JDK 17/21 and Android SDK (API 35):
 
 ```bash
-gradle :app:assembleDebug
+./gradlew testDebugUnitTest assembleDebug
+```
+
+To build a signed release APK locally, provide your private keystore via environment variables (never commit keystores to git):
+
+```bash
+KEYSTORE_PATH=~/.config/nostr-radio-kit/release.jks \
+KEYSTORE_PASSWORD=... \
+KEY_ALIAS=nostr-radio-release \
+KEY_PASSWORD=... \
+./gradlew assembleRelease
 ```
 
 ## License
