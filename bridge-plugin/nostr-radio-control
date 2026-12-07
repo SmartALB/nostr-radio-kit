@@ -303,17 +303,19 @@ def prepare() -> str:
                 save_selected_speaker(k)
             return f"{speakers[k]['name']} verbunden (Ausgang {sink})"
 
-    last_err: Exception | None = None
     for k in ordered_keys:
         try:
             sink = connect_and_select_sink(speakers[k])
             if k != current_key:
                 save_selected_speaker(k)
             return f"{speakers[k]['name']} verbunden (Ausgang {sink})"
-        except SpeakerUnavailable as exc:
-            last_err = exc
+        except SpeakerUnavailable:
             continue
-    raise last_err or SpeakerUnavailable("Kein konfigurierter Lautsprecher erreichbar.")
+    selected_name = str(speakers[current_key]["name"])
+    raise SpeakerUnavailable(
+        f"Kein Lautsprecher erreichbar (gewählt: {selected_name}). "
+        "Bitte einen Lautsprecher einschalten und erneut versuchen."
+    )
 
 
 def select_speaker(query: str) -> str:
