@@ -97,6 +97,8 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 stations = prefs.loadCachedStations(),
                 lastMessage = if (botPubkey == null) {
                     "Bitte Bot-npub in den Einstellungen (⚙️) eintragen und App-npub im Bot freischalten."
+                } else if (it.lastMessage.startsWith("Bereit.")) {
+                    "Verbinde mit Nostr-Relays…"
                 } else {
                     it.lastMessage
                 },

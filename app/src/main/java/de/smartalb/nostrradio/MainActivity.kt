@@ -428,15 +428,36 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             listOf(15, 25, 40, 60, 80).forEach { pct ->
-                                FilterChip(
-                                    selected = ui.volumePercent == pct,
-                                    onClick = {
-                                        sliderValue = pct.toFloat()
-                                        radioClient.sendRadioCommand("volume $pct")
-                                    },
-                                    label = { Text("$pct%", style = MaterialTheme.typography.labelMedium) },
-                                    modifier = Modifier.weight(1f),
-                                )
+                                val isPresetSelected = ui.volumePercent == pct
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isPresetSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isPresetSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            sliderValue = pct.toFloat()
+                                            radioClient.sendRadioCommand("volume $pct")
+                                        },
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                    ) {
+                                        Text(
+                                            text = "$pct%",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isPresetSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isPresetSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
