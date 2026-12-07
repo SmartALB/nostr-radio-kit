@@ -1,0 +1,32 @@
+{
+  "1live": {
+    "name": "1LIVE",
+    "category": "Public Radio",
+    "url": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3",
+    "aliases": ["1live", "eins live"]
+  },
+  "wdr2": {
+    "name": "WDR 2",
+    "category": "Public Radio",
+    "url": "https://wdr-wdr2-muensterland.icecastssl.wdr.de/wdr/wdr2/muensterland/mp3/128/stream.mp3",
+    "aliases": ["wdr2", "wdr 2"]
+  },
+  "dlf": {
+    "name": "Deutschlandfunk",
+    "category": "Public Radio",
+    "url": "https://st01.sslstream.dlf.de/dlf/01/128/mp3/stream.mp3",
+    "aliases": ["dlf", "deutschlandfunk"]
+  },
+  "radiobob": {
+    "name": "Radio BOB!",
+    "category": "Rock",
+    "url": "https://streams.radiobob.de/bob-national/mp3-192/mediaplayer",
+    "aliases": ["bob", "radio bob"]
+  },
+  "sunshinelive": {
+    "name": "SUNSHINE LIVE",
+    "category": "Electronic",
+    "url": "https://stream.sunshine-live.de/live/mp3-192/stream.sunshine-live.de/",
+    "aliases": ["sunshine live"]
+  }
+}

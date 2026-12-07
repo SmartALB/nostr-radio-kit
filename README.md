@@ -33,16 +33,18 @@ cd nostr-radio-kit/bridge-plugin
 ./install-plugin.sh
 ```
 
-Then install the system controller and configure your paired Bluetooth speaker MAC address(es):
+Then install the system controller and configure your Bluetooth speaker(s) and radio stations in `/etc/nostr-radio/`:
 
 ```bash
 sudo install -d -m 0755 /usr/local/libexec /etc/nostr-radio
 sudo install -m 0755 nostr-radio-control /usr/local/libexec/nostr-radio-control
 sudo install -m 0644 speakers.example.json /etc/nostr-radio/speakers.json
+sudo install -m 0644 stations.example.json /etc/nostr-radio/stations.json
 sudo $EDITOR /etc/nostr-radio/speakers.json
+sudo $EDITOR /etc/nostr-radio/stations.json
 ```
 
-*(You can also customize the station list in `/usr/local/libexec/nostr-radio-control` — the Android app loads stations and speakers dynamically.)*
+*(No Python edits needed — both speakers and stations are pure JSON files, and the Android app loads them dynamically on connect or refresh.)*
 
 Finally, enable the `radio` plugin live from your owner Nostr chat:
 

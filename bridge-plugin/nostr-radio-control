@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 SPEAKERS_FILE = Path("/etc/nostr-radio/speakers.json")
+STATIONS_FILE = Path("/etc/nostr-radio/stations.json")
 SERVICE = "nostr-radio.service"
 RUNTIME_DIR = f"/run/user/{os.getuid()}"
 CURRENT_STATION_FILE = Path(RUNTIME_DIR) / "nostr-radio-station.json"
@@ -23,7 +24,7 @@ USER_ENV = {
     "DBUS_SESSION_BUS_ADDRESS": f"unix:path={RUNTIME_DIR}/bus",
 }
 
-STATIONS: dict[str, dict[str, object]] = {
+DEFAULT_STATIONS: dict[str, dict[str, object]] = {
     "1live": {
         "name": "1LIVE",
         "category": "Public Radio",
@@ -55,6 +56,33 @@ STATIONS: dict[str, dict[str, object]] = {
         "aliases": ["sunshine live"],
     },
 }
+
+
+def load_stations_config() -> dict[str, dict[str, object]]:
+    raw_map: dict[str, object] = DEFAULT_STATIONS
+    if STATIONS_FILE.is_file():
+        parsed = json.loads(STATIONS_FILE.read_text(encoding="utf-8"))
+        if isinstance(parsed, dict) and isinstance(parsed.get("stations"), dict):
+            raw_map = parsed["stations"]
+        elif isinstance(parsed, dict):
+            raw_map = parsed
+    stations: dict[str, dict[str, object]] = {}
+    for key, raw in raw_map.items():
+        if not isinstance(raw, dict) or not raw.get("url"):
+            continue
+        k = str(key).strip().casefold()
+        stations[k] = {
+            "name": str(raw.get("name") or key).strip(),
+            "category": str(raw.get("category") or "Radio").strip(),
+            "url": str(raw["url"]).strip(),
+            "aliases": [str(a).strip() for a in (raw.get("aliases") or []) if str(a).strip()],
+        }
+    if not stations:
+        raise RuntimeError(f"No valid stations found in {STATIONS_FILE}.")
+    return stations
+
+
+STATIONS: dict[str, dict[str, object]] = load_stations_config()
 
 
 def normalize_token(value: str) -> str:

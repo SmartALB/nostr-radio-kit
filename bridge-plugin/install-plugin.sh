@@ -14,11 +14,13 @@ systemctl --user daemon-reload
 
 echo "Installed bridge plugin and user service."
 echo
-echo "Next steps (requires sudo once for the system controller & speakers config):"
+echo "Next steps (requires sudo once for the system controller & JSON configs):"
 echo "  sudo install -d -m 0755 /usr/local/libexec /etc/nostr-radio"
 echo "  sudo install -m 0755 \"$SRC/nostr-radio-control\" /usr/local/libexec/nostr-radio-control"
 echo "  sudo install -m 0644 \"$SRC/speakers.example.json\" /etc/nostr-radio/speakers.json"
+echo "  sudo install -m 0644 \"$SRC/stations.example.json\" /etc/nostr-radio/stations.json"
 echo "  sudo \$EDITOR /etc/nostr-radio/speakers.json"
+echo "  sudo \$EDITOR /etc/nostr-radio/stations.json"
 echo
 echo "Then enable the plugin in your owner Nostr chat:"
 echo "  plugins enable radio"
