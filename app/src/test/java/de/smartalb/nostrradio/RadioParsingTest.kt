@@ -89,4 +89,19 @@ class RadioParsingTest {
         assertTrue(speakers[1].connected)
         assertTrue(speakers[1].selected)
     }
+
+    @Test
+    fun parsesEnglishSpeakersAndStationsReplies() {
+        val enSpeakers = """
+            🔊 Configured speakers:
+            • livingroom – Living Room Speaker (AA:BB:CC:11:22:33) [connected] ✓
+            • kitchen – Kitchen Speaker (AA:BB:CC:44:55:66) [offline]
+        """.trimIndent()
+
+        val parsed = RadioStations.parseSpeakersFromBotReply(enSpeakers)
+        assertEquals(2, parsed.size)
+        assertTrue(parsed[0].connected)
+        assertTrue(parsed[0].selected)
+        assertFalse(parsed[1].connected)
+    }
 }

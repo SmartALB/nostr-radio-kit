@@ -1,5 +1,6 @@
 package de.smartalb.nostrradio
 
+import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,19 +36,19 @@ data class RadioUiState(
     val hardwareVolumeKeys: Boolean = true,
     val connectedRelays: Int = 0,
     val totalRelays: Int = 0,
-    val connectionLabel: String = "Nicht verbunden",
+    val connectionLabel: String = "",
     val isConnecting: Boolean = false,
     val isSending: Boolean = false,
     val activeStationName: String = "",
     val isPlaying: Boolean = false,
     val volumePercent: Int = 35,
-    val lastMessage: String = "Bereit. Bitte zuerst Bot-npub in den Einstellungen hinterlegen.",
+    val lastMessage: String = "",
     val lastError: String? = null,
     val stations: List<RadioStation> = RadioStations.defaults,
     val speakers: List<RadioSpeaker> = emptyList(),
 )
 
-class NostrRadioClient(private val prefs: RadioPrefs) {
+class NostrRadioClient(private val context: Context, private val prefs: RadioPrefs) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(RadioUiState())
     val state: StateFlow<RadioUiState> = _state.asStateFlow()
@@ -95,10 +96,11 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 relaysCsv = prefs.relaysCsv,
                 hardwareVolumeKeys = prefs.hardwareVolumeKeys,
                 stations = prefs.loadCachedStations(),
+                connectionLabel = it.connectionLabel.ifBlank { context.getString(R.string.status_not_connected) },
                 lastMessage = if (botPubkey == null) {
-                    "Bitte Bot-npub in den Einstellungen (⚙️) eintragen und App-npub im Bot freischalten."
-                } else if (it.lastMessage.startsWith("Bereit.")) {
-                    "Verbinde mit Nostr-Relays…"
+                    context.getString(R.string.msg_setup_hint)
+                } else if (it.lastMessage.isBlank()) {
+                    context.getString(R.string.msg_connecting_relays)
                 } else {
                     it.lastMessage
                 },
@@ -136,7 +138,7 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 isConnecting = true,
                 totalRelays = relayUrls.size,
                 connectedRelays = 0,
-                connectionLabel = "Verbinde…",
+                connectionLabel = context.getString(R.string.status_connecting),
                 lastError = null,
             )
         }
@@ -152,8 +154,12 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 _state.update {
                     it.copy(
                         isConnecting = false,
-                        connectionLabel = if (invalidInput) "Ungültiger Bot-npub" else "Bot-npub fehlt",
-                        lastError = if (invalidInput) "Der eingetragene Bot-npub ist ungültig." else null,
+                        connectionLabel = if (invalidInput) {
+                            context.getString(R.string.status_invalid_bot_npub)
+                        } else {
+                            context.getString(R.string.status_missing_bot_npub)
+                        },
+                        lastError = if (invalidInput) context.getString(R.string.msg_invalid_bot_npub) else null,
                     )
                 }
                 return@launch
@@ -183,7 +189,7 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 _state.update {
                     it.copy(
                         isConnecting = false,
-                        lastMessage = "Verbunden. Tippe auf einen Sender oder Status.",
+                        lastMessage = context.getString(R.string.msg_connected_ready),
                     )
                 }
 
@@ -217,8 +223,8 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                     _state.update {
                         it.copy(
                             isConnecting = false,
-                            connectionLabel = "Verbindungsfehler",
-                            lastError = e.message ?: "Relay-Verbindung fehlgeschlagen",
+                            connectionLabel = context.getString(R.string.status_connection_error),
+                            lastError = e.message ?: context.getString(R.string.msg_connection_failed),
                         )
                     }
                 }
@@ -237,7 +243,11 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 it.copy(
                     connectedRelays = connected,
                     totalRelays = total,
-                    connectionLabel = if (connected > 0) "$connected/$total Relays verbunden" else "Offline (0/$total)",
+                    connectionLabel = if (connected > 0) {
+                        context.getString(R.string.status_relays_connected, connected, total)
+                    } else {
+                        context.getString(R.string.status_relays_offline, total)
+                    },
                 )
             }
         } catch (_: Exception) {
@@ -294,7 +304,10 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
             lower.contains("lautsprecher gewechselt") ||
             lower.contains("lautsprecher auf") ||
             lower.contains("nicht erreichbar") ||
-            lower.contains("läuft über")
+            lower.contains("läuft über") ||
+            lower.contains("switched speaker") ||
+            lower.contains("not reachable") ||
+            lower.contains("playing on")
         ) {
             scope.launch {
                 delay(400)
@@ -302,11 +315,16 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
             }
         }
 
-        val volMatch = Regex("""Lautstärke:\s*(\d{1,3})\s*%""").find(text)
+        val volMatch = Regex("""(?:Lautstärke|Volume):\s*(\d{1,3})\s*%""", RegexOption.IGNORE_CASE).find(text)
         val parsedVol = volMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 100)
 
-        val isStopped = lower.contains("gestoppt") || lower.contains("fehler") || lower.contains("nicht erreichbar")
-        val isRunning = lower.contains("läuft") && !isStopped
+        val isStopped = lower.contains("gestoppt") ||
+            lower.contains("stopped") ||
+            lower.contains("fehler") ||
+            lower.contains("error") ||
+            lower.contains("nicht erreichbar") ||
+            lower.contains("not reachable")
+        val isRunning = (lower.contains("läuft") || lower.contains("playing")) && !isStopped
 
         val currentStations = _state.value.stations
         val matchedStation = RadioStations.matchStationInReply(text, currentStations)?.name
@@ -342,7 +360,7 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
         val c = client
         val targetBot = botPubkey
         if (targetBot == null) {
-            _state.update { it.copy(lastError = "Bitte zuerst den Bot-npub in den Einstellungen eintragen.") }
+            _state.update { it.copy(lastError = context.getString(R.string.msg_enter_bot_npub_first)) }
             return
         }
         if (c == null) {
@@ -366,7 +384,7 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                     _state.update {
                         it.copy(
                             isSending = false,
-                            lastError = "Kein Relay hat den Befehl bestätigt.",
+                            lastError = context.getString(R.string.msg_no_relay_ack),
                         )
                     }
                 } else {
@@ -381,7 +399,10 @@ class NostrRadioClient(private val prefs: RadioPrefs) {
                 _state.update {
                     it.copy(
                         isSending = false,
-                        lastError = "Senden fehlgeschlagen: ${e.message ?: "unbekannter Fehler"}",
+                        lastError = context.getString(
+                            R.string.msg_send_failed,
+                            e.message ?: context.getString(R.string.msg_unknown_error),
+                        ),
                     )
                 }
             }

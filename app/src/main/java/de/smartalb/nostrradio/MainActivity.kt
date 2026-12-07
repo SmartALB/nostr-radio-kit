@@ -80,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,7 +113,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         prefs = RadioPrefs(applicationContext)
-        radioClient = NostrRadioClient(prefs)
+        radioClient = NostrRadioClient(applicationContext, prefs)
         radioClient.connect()
 
         setContent {
@@ -181,7 +182,11 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                         )
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text("Nostr Radio", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.app_name),
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
@@ -207,10 +212,10 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                 },
                 actions = {
                     IconButton(onClick = { radioClient.refreshAll() }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Status & Sender aktualisieren")
+                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
                     }
                     IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Einstellungen")
+                        Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.cd_settings))
                     }
                 },
             )
@@ -238,14 +243,14 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (ui.isPlaying) "LÄUFT GERADE" else "STATUS",
+                                    text = stringResource(if (ui.isPlaying) R.string.label_now_playing else R.string.label_status),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (ui.isPlaying) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = ui.activeStationName.ifBlank { "Nostr Radio" },
+                                    text = ui.activeStationName.ifBlank { stringResource(R.string.app_name) },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -286,7 +291,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = if (ui.isPlaying) "Stop" else "Start",
+                                    text = stringResource(if (ui.isPlaying) R.string.action_stop else R.string.action_start),
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
@@ -378,7 +383,11 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                     modifier = Modifier.size(20.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text("Lautstärke", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    stringResource(R.string.label_volume),
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
                             }
                             Text(
                                 text = "${sliderValue.roundToInt()} %",
@@ -399,7 +408,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                 onClick = { radioClient.sendRadioCommand("quieter") },
                                 modifier = Modifier.size(54.dp),
                             ) {
-                                Icon(Icons.Rounded.Remove, contentDescription = "Leiser", modifier = Modifier.size(28.dp))
+                                Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.cd_quieter), modifier = Modifier.size(28.dp))
                             }
 
                             Slider(
@@ -417,7 +426,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                 onClick = { radioClient.sendRadioCommand("louder") },
                                 modifier = Modifier.size(54.dp),
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "Lauter", modifier = Modifier.size(28.dp))
+                                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_louder), modifier = Modifier.size(28.dp))
                             }
                         }
 
@@ -523,7 +532,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
             onCopy = { label, value -> copyToClipboard(context, label, value) },
             onRegenerateKey = {
                 radioClient.regenerateAppKey()
-                Toast.makeText(context, "Neuer App-Key erzeugt. Bitte neuen npub im Bot freischalten.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.toast_new_key_generated), Toast.LENGTH_LONG).show()
             },
         )
     }
@@ -541,16 +550,19 @@ private fun SettingsDialog(
     var relaysInput by remember(ui.relaysCsv) { mutableStateOf(ui.relaysCsv) }
     var hwVol by remember(ui.hardwareVolumeKeys) { mutableStateOf(ui.hardwareVolumeKeys) }
 
+    val appNpubClipLabel = stringResource(R.string.clip_app_npub)
+    val botCmdClipLabel = stringResource(R.string.clip_bot_command)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nostr-Verbindung", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Eigener App-Key (npub) — im Bot als chat-User freischalten:",
+                    text = stringResource(R.string.settings_app_key_hint),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -567,22 +579,22 @@ private fun SettingsDialog(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(
-                        onClick = { onCopy("App-npub", ui.appNpub) },
+                        onClick = { onCopy(appNpubClipLabel, ui.appNpub) },
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("npub", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.settings_copy_npub), style = MaterialTheme.typography.labelMedium)
                     }
                     FilledTonalButton(
-                        onClick = { onCopy("Bot-Befehl", "users add ${ui.appNpub} chat") },
+                        onClick = { onCopy(botCmdClipLabel, "users add ${ui.appNpub} chat") },
                         modifier = Modifier.weight(1.3f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("users add …", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.settings_copy_users_add), style = MaterialTheme.typography.labelMedium)
                     }
                 }
 
@@ -591,7 +603,7 @@ private fun SettingsDialog(
                 OutlinedTextField(
                     value = botInput,
                     onValueChange = { botInput = it },
-                    label = { Text("Bot-npub") },
+                    label = { Text(stringResource(R.string.settings_bot_npub_label)) },
                     placeholder = { Text("npub1...") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -600,7 +612,7 @@ private fun SettingsDialog(
                 OutlinedTextField(
                     value = relaysInput,
                     onValueChange = { relaysInput = it },
-                    label = { Text("Relays (kommagetrennt)") },
+                    label = { Text(stringResource(R.string.settings_relays_label)) },
                     singleLine = false,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth(),
@@ -611,7 +623,7 @@ private fun SettingsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Handy-Lautstärketasten nutzen", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_hw_volume_keys), style = MaterialTheme.typography.bodySmall)
                     Switch(checked = hwVol, onCheckedChange = { hwVol = it })
                 }
 
@@ -619,18 +631,18 @@ private fun SettingsDialog(
                     onClick = onRegenerateKey,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Neuen App-Key erzeugen", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.settings_regenerate_key), style = MaterialTheme.typography.labelMedium)
                 }
             }
         },
         confirmButton = {
             Button(onClick = { onSave(botInput, relaysInput, hwVol) }) {
-                Text("Speichern")
+                Text(stringResource(R.string.settings_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Abbrechen")
+                Text(stringResource(R.string.settings_cancel))
             }
         },
     )
@@ -639,5 +651,5 @@ private fun SettingsDialog(
 private fun copyToClipboard(context: Context, label: String, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "$label kopiert", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, context.getString(R.string.toast_copied, label), Toast.LENGTH_SHORT).show()
 }

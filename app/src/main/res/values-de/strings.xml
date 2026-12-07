@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name">Nostr Radio</string>
+
+    <string name="status_not_connected">Nicht verbunden</string>
+    <string name="status_connecting">Verbinde…</string>
+    <string name="status_missing_bot_npub">Bot-npub fehlt</string>
+    <string name="status_invalid_bot_npub">Ungültiger Bot-npub</string>
+    <string name="status_connection_error">Verbindungsfehler</string>
+    <string name="status_relays_connected">%1$d/%2$d Relays verbunden</string>
+    <string name="status_relays_offline">Offline (0/%1$d)</string>
+
+    <string name="msg_setup_hint">Bitte Bot-npub in den Einstellungen (⚙️) eintragen und App-npub im Bot freischalten.</string>
+    <string name="msg_connecting_relays">Verbinde mit Nostr-Relays…</string>
+    <string name="msg_connected_ready">Verbunden. Tippe auf einen Sender oder Status.</string>
+    <string name="msg_invalid_bot_npub">Der eingetragene Bot-npub ist ungültig.</string>
+    <string name="msg_enter_bot_npub_first">Bitte zuerst den Bot-npub in den Einstellungen eintragen.</string>
+    <string name="msg_no_relay_ack">Kein Relay hat den Befehl bestätigt.</string>
+    <string name="msg_send_failed">Senden fehlgeschlagen: %1$s</string>
+    <string name="msg_connection_failed">Relay-Verbindung fehlgeschlagen</string>
+    <string name="msg_unknown_error">unbekannter Fehler</string>
+
+    <string name="label_now_playing">LÄUFT GERADE</string>
+    <string name="label_status">STATUS</string>
+    <string name="label_volume">Lautstärke</string>
+    <string name="action_start">Start</string>
+    <string name="action_stop">Stop</string>
+    <string name="cd_refresh">Status &amp; Sender aktualisieren</string>
+    <string name="cd_settings">Einstellungen</string>
+    <string name="cd_quieter">Leiser</string>
+    <string name="cd_louder">Lauter</string>
+
+    <string name="settings_title">Nostr-Verbindung</string>
+    <string name="settings_app_key_hint">Eigener App-Key (npub) — im Bot als chat-User freischalten:</string>
+    <string name="settings_copy_npub">npub</string>
+    <string name="settings_copy_users_add">users add …</string>
+    <string name="settings_bot_npub_label">Bot-npub</string>
+    <string name="settings_relays_label">Relays (kommagetrennt)</string>
+    <string name="settings_hw_volume_keys">Handy-Lautstärketasten nutzen</string>
+    <string name="settings_regenerate_key">Neuen App-Key erzeugen</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_cancel">Abbrechen</string>
+    <string name="toast_copied">%1$s kopiert</string>
+    <string name="toast_new_key_generated">Neuer App-Key erzeugt. Bitte neuen npub im Bot freischalten.</string>
+    <string name="clip_app_npub">App-npub</string>
+    <string name="clip_bot_command">Bot-Befehl</string>
+</resources>

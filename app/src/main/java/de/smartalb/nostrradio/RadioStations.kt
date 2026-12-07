@@ -39,7 +39,9 @@ object RadioStations {
     private val speakerRegex = Regex("""^[•*-]\s*([A-Za-z0-9_.-]+)\s*[–—-]\s*(.+?)\s*\(([0-9A-Fa-f:]{17})\)\s*\[([^\]]+)](\s*✓)?$""")
 
     fun parseSpeakersFromBotReply(text: String): List<RadioSpeaker> {
-        if (!text.contains("Konfigurierte Lautsprecher", ignoreCase = true)) return emptyList()
+        val hasHeader = text.contains("Konfigurierte Lautsprecher", ignoreCase = true) ||
+            text.contains("Configured speakers", ignoreCase = true)
+        if (!hasHeader) return emptyList()
         val result = mutableListOf<RadioSpeaker>()
         for (rawLine in text.lines()) {
             val line = rawLine.trim()
@@ -52,7 +54,7 @@ object RadioStations {
                 RadioSpeaker(
                     id = id,
                     name = name,
-                    connected = statusText.contains("verbunden"),
+                    connected = statusText.contains("verbunden") || statusText.contains("connected"),
                     selected = selected,
                 ),
             )
@@ -79,7 +81,11 @@ object RadioStations {
                 currentCategory = line.removeSuffix(":").trim().ifEmpty { "Sender" }
             }
         }
-        return if (result.size >= 2 || text.contains("Verfügbare Sender", ignoreCase = true)) result else emptyList()
+        return if (
+            result.size >= 2 ||
+            text.contains("Verfügbare Sender", ignoreCase = true) ||
+            text.contains("Available stations", ignoreCase = true)
+        ) result else emptyList()
     }
 
     fun matchStationInReply(text: String, stations: List<RadioStation>): RadioStation? {
