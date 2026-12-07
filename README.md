@@ -1,6 +1,6 @@
 # Nostr Radio Kit
 
-Complete self-hosted internet radio kit for Linux / Raspberry Pi + Android, controlled end-to-end encrypted over **Nostr NIP-17** (Gift Wrap) via [nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge).
+Complete self-hosted internet radio kit for Linux / Raspberry Pi + Android, controlled end-to-end encrypted over **Nostr NIP-17** (Gift Wrap) — either via [nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) or using the included **standalone** daemon.
 
 No inbound ports, no VPN, no local web server, and no main `nsec` required — works seamlessly on your home Wi-Fi and on mobile networks.
 
@@ -19,7 +19,7 @@ No inbound ports, no VPN, no local web server, and no main `nsec` required — w
 ## Prerequisites
 
 1. **Linux / Raspberry Pi host:**
-   - Running [SmartALB/nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) (commit `17b0181` or newer so registered `chat` members can run non-TOTP plugins directly).
+   - Either [SmartALB/nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) (commit `17b0181` or newer so registered `chat` members can run non-TOTP plugins directly) **or** the included [`standalone/`](standalone/) NIP-17 daemon (no AI agent required).
    - `python3`, `mpv`, PipeWire (`wpctl`), and BlueZ (`bluetoothctl`) with one or more Bluetooth speakers paired (`bluetoothctl pair` / `trust`).
 2. **Android smartphone:**
    - **Android 8.0+ (API 26)** or newer.
@@ -76,13 +76,14 @@ systemctl --user enable --now nostr-radio-daemon.service
 
 ## Part 2 — Smartphone Setup (Android App)
 
-1. Install the APK on your Android phone (or build it from source below).
+1. Download and install the latest signed APK from [GitHub Releases](https://github.com/SmartALB/nostr-radio-kit/releases/latest) (or build it from source below).
 2. Open **Nostr Radio** → Settings (`⚙️` opens automatically on first launch):
    - Paste your **Bot `npub`** and verify your relays.
-   - Tap **`Speichern`**.
-   - Tap **`users add …`** to copy `users add <app-npub> chat` to the clipboard.
-3. In your owner Nostr chat with `nostr-agent-bridge`, send the copied command and confirm with your 6-digit owner TOTP code.
-4. Tap 🔄 in the app — status, speakers, live volume, and stations sync automatically.
+   - Tap **`Save`**.
+   - Authorize the phone's generated **App `npub`**:
+     - **With `nostr-agent-bridge` (Option A):** tap **`users add …`**, send the copied command in your owner Nostr chat, and confirm with your 6-digit owner TOTP code.
+     - **Standalone (Option B):** tap **`npub`** and add it to `NOSTR_ALLOWED_PUBKEYS` in `~/.config/nostr-radio/daemon.env`, then restart `nostr-radio-daemon.service`.
+3. Tap 🔄 in the app — status, speakers, live volume, and stations sync automatically.
 
 > **Security:** Every phone generates its own dedicated Nostr keypair on first launch. Granting it the `chat` role allows radio playback/volume/speaker control without any admin or shell access, and without ever putting your owner `nsec` on household phones.
 
@@ -92,6 +93,8 @@ systemctl --user enable --now nostr-radio-daemon.service
 - **Multi-speaker switching:** shows all configured Bluetooth speakers with live connected/offline indicators and 1-tap switching (cleanly disconnects the previous A2DP speaker before connecting the next).
 - **Synchronized volume control:** `−`/`+` buttons, slider, preset chips (`15–80 %`), optional Android hardware volume keys, and automatic volume sync on status/start/speaker switch.
 - **Dynamic stations & speakers:** fetched live over NIP-17 via `radio list` and `radio speakers`.
+- **4×1 Android Home Screen Widget:** direct `▶`, `■`, `−`, `+` controls with zero background battery drain (one-shot NIP-17 on tap).
+- **Localized UI:** English default + automatic German (`values-de`) based on Android system language, with bilingual reply parsing.
 
 ## Radio Plugin Text Protocol
 
