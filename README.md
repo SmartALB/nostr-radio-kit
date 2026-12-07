@@ -12,8 +12,9 @@ No inbound ports, no VPN, no local web server, and no main `nsec` required — w
 
 ## What's in this Kit
 
-- **[`app/`](app/)** — Minimal Kotlin / Jetpack Compose Android remote control (`org.nostrdevkit:nostr-sdk`).
-- **[`bridge-plugin/`](bridge-plugin/)** — Complete `nostr-agent-bridge` plugin, multi-speaker Bluetooth/PipeWire/`mpv` controller (`nostr-radio-control`), `systemd --user` service, and installer script.
+- **[`app/`](app/)** — Minimal Kotlin / Jetpack Compose Android remote control + 4×1 home screen widget (`org.nostrdevkit:nostr-sdk`, English & German).
+- **[`bridge-plugin/`](bridge-plugin/)** — `nostr-agent-bridge` plugin, multi-speaker Bluetooth/PipeWire/`mpv` controller (`nostr-radio-control`), `systemd --user` service, and installer script.
+- **[`standalone/`](standalone/)** — Optional minimal NIP-17 Nostr daemon (~180 lines of Python) to run the radio **without** `nostr-agent-bridge` or any AI agent.
 
 ## Prerequisites
 
@@ -46,10 +47,31 @@ sudo $EDITOR /etc/nostr-radio/stations.json
 
 *(No Python edits needed — both speakers and stations are pure JSON files, and the Android app loads them dynamically on connect or refresh.)*
 
-Finally, enable the `radio` plugin live from your owner Nostr chat:
+Finally, choose how you want to expose the radio over NIP-17:
+
+### Option A — With `nostr-agent-bridge` (recommended if you already run the bridge)
+
+Enable the `radio` plugin live from your owner Nostr chat:
 
 ```text
 plugins enable radio
+```
+
+### Option B — Standalone (no `nostr-agent-bridge` / no AI agent needed)
+
+```bash
+cd ~/nostr-radio-kit/standalone
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+
+install -d -m 0700 ~/.config/nostr-radio
+install -m 0600 nostr-radio-daemon.env.example ~/.config/nostr-radio/daemon.env
+# Generate a dedicated bot keypair and add your phone's app npub to NOSTR_ALLOWED_PUBKEYS:
+$EDITOR ~/.config/nostr-radio/daemon.env
+
+install -m 0644 nostr-radio-daemon.service ~/.config/systemd/user/nostr-radio-daemon.service
+systemctl --user daemon-reload
+systemctl --user enable --now nostr-radio-daemon.service
 ```
 
 ## Part 2 — Smartphone Setup (Android App)

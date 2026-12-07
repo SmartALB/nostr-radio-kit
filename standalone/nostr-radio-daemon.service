@@ -1,0 +1,15 @@
+[Unit]
+Description=Standalone Nostr NIP-17 Radio Daemon
+After=network-online.target pipewire.service wireplumber.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/nostr-radio-kit/standalone
+Environment=NOSTR_RADIO_ENV_FILE=%h/.config/nostr-radio/daemon.env
+ExecStart=%h/nostr-radio-kit/standalone/.venv/bin/python %h/nostr-radio-kit/standalone/nostr_radio_daemon.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
