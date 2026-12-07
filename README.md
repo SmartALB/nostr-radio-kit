@@ -1,8 +1,8 @@
-# Nostr Radio Remote
+# Nostr Radio Kit
 
-Minimal Android remote control for a self-hosted internet radio connected to [nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) over **NIP-17** (Gift Wrap) Nostr direct messages.
+Complete self-hosted internet radio kit for Linux / Raspberry Pi + Android, controlled end-to-end encrypted over **Nostr NIP-17** (Gift Wrap) via [nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge).
 
-No inbound ports, no VPN, no web server, and no main `nsec` required — works seamlessly on your home Wi-Fi and on mobile networks.
+No inbound ports, no VPN, no local web server, and no main `nsec` required — works seamlessly on your home Wi-Fi and on mobile networks.
 
 <p align="center">
   <img src="docs/screenshots/main-screen.png" width="280" alt="Nostr Radio main screen" />
@@ -10,78 +10,77 @@ No inbound ports, no VPN, no web server, and no main `nsec` required — works s
   <img src="docs/screenshots/settings-dialog.png" width="280" alt="Nostr Radio settings dialog" />
 </p>
 
+## What's in this Kit
+
+- **[`app/`](app/)** — Minimal Kotlin / Jetpack Compose Android remote control (`org.nostrdevkit:nostr-sdk`).
+- **[`bridge-plugin/`](bridge-plugin/)** — Complete `nostr-agent-bridge` plugin, multi-speaker Bluetooth/PipeWire/`mpv` controller (`nostr-radio-control`), `systemd --user` service, and installer script.
+
 ## Prerequisites
 
-Before using this app, make sure the following pieces are in place:
-
-1. **Android phone:**
+1. **Linux / Raspberry Pi host:**
+   - Running [SmartALB/nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) (commit `17b0181` or newer so registered `chat` members can run non-TOTP plugins directly).
+   - `python3`, `mpv`, PipeWire (`wpctl`), and BlueZ (`bluetoothctl`) with one or more Bluetooth speakers paired (`bluetoothctl pair` / `trust`).
+2. **Android smartphone:**
    - **Android 8.0+ (API 26)** or newer.
-   - Internet access to your configured Nostr relays (e.g. `wss://nos.lol`, `wss://relay.damus.io`).
-   - Sideloading enabled ("Install unknown apps") if installing the APK directly.
-2. **Self-hosted bridge (`nostr-agent-bridge`):**
-   - A running instance of [SmartALB/nostr-agent-bridge](https://github.com/SmartALB/nostr-agent-bridge) (commit `17b0181` or newer so registered `chat` users can invoke non-TOTP plugins directly).
-   - At least one shared NIP-17 relay configured on both the bridge and the app.
-3. **Enabled `radio` plugin on the bridge:**
-   - A `radio` plugin installed under `~/.config/nostr-agent-bridge/plugins/radio/` with `"requires_totp": false` and enabled via `plugins enable radio` (see [`bridge-plugin/`](bridge-plugin/)).
-   - On Linux / Raspberry Pi, the example plugin wraps a local Bluetooth/PipeWire/mpv radio controller (`bluetoothctl`, `wpctl`, `mpv`), though any backend that implements the simple text protocol below works out of the box.
-4. **Owner authorization (once per phone):**
-   - Each phone automatically generates its own dedicated Nostr keypair on first launch.
-   - The bridge owner must authorize the app's public key (`npub`) once as a `chat` member (`users add <app-npub> chat` + owner TOTP). No admin rights or main `nsec` are ever needed on the phone.
+   - Internet access to at least one Nostr relay shared with your bridge (e.g. `wss://nos.lol`, `wss://relay.damus.io`).
+   - Sideloading enabled ("Install unknown apps") when installing the APK directly.
 
-## Features
+## Part 1 — Host Setup (Raspberry Pi / Linux)
 
-- **End-to-end encrypted NIP-17 transport** via `org.nostrdevkit:nostr-sdk`.
-- **Dedicated per-device App Key:** safe to install on family/household phones with least-privilege `chat` access.
-- **Dynamic stations & speakers:** automatically fetches stations (`radio list`) and Bluetooth speakers (`radio speakers`) from the bridge on connect/refresh, with local caching.
-- **Ergonomic mobile controls:** Play/Stop toggle button, `−`/`+` volume buttons, live volume slider, preset chips (`15–80 %`), optional Android hardware volume-key binding, and 1-tap speaker switching.
+```bash
+git clone https://github.com/SmartALB/nostr-radio-kit.git
+cd nostr-radio-kit/bridge-plugin
+./install-plugin.sh
+```
 
-## Quick Setup (Phone)
+Then install the system controller and configure your paired Bluetooth speaker MAC address(es):
 
-1. Install the APK on your Android phone.
-2. Open the app → Settings (`⚙️` opens automatically on first launch):
-   - Enter your **Bot `npub`** and verify your relays (default: `wss://nos.lol, wss://relay.damus.io`).
-   - Tap **`Speichern`**.
-   - Tap **`users add …`** to copy `users add <app-npub> chat` to the clipboard.
-3. In your owner Nostr chat with `nostr-agent-bridge`, send the copied command and confirm with your 6-digit owner TOTP code.
-4. Tap 🔄 in the app — status, speakers, volume, and stations sync automatically.
+```bash
+sudo install -d -m 0755 /usr/local/libexec /etc/nostr-radio
+sudo install -m 0755 nostr-radio-control /usr/local/libexec/nostr-radio-control
+sudo install -m 0644 speakers.example.json /etc/nostr-radio/speakers.json
+sudo $EDITOR /etc/nostr-radio/speakers.json
+```
 
-## Host Plugin Setup (`bridge-plugin/`)
+*(You can also customize the station list in `/usr/local/libexec/nostr-radio-control` — the Android app loads stations and speakers dynamically.)*
 
-This repository includes an anonymized example plugin in [`bridge-plugin/`](bridge-plugin/):
-
-- `bridge-plugin/plugin.json` — manifest for `~/.config/nostr-agent-bridge/plugins/radio/plugin.json`
-- `bridge-plugin/radio_plugin.py` — JSON stdin/stdout bridge plugin wrapper (`chmod 755`)
-- `bridge-plugin/speakers.example.json` — example multi-speaker configuration (`/etc/nostr-radio/speakers.json`)
-
-After placing `plugin.json` and `radio_plugin.py` in `~/.config/nostr-agent-bridge/plugins/radio/`, enable it live from your owner Nostr chat:
+Finally, enable the `radio` plugin live from your owner Nostr chat:
 
 ```text
 plugins enable radio
 ```
 
+## Part 2 — Smartphone Setup (Android App)
+
+1. Install the APK on your Android phone (or build it from source below).
+2. Open **Nostr Radio** → Settings (`⚙️` opens automatically on first launch):
+   - Paste your **Bot `npub`** and verify your relays.
+   - Tap **`Speichern`**.
+   - Tap **`users add …`** to copy `users add <app-npub> chat` to the clipboard.
+3. In your owner Nostr chat with `nostr-agent-bridge`, send the copied command and confirm with your 6-digit owner TOTP code.
+4. Tap 🔄 in the app — status, speakers, live volume, and stations sync automatically.
+
+> **Security:** Every phone generates its own dedicated Nostr keypair on first launch. Granting it the `chat` role allows radio playback/volume/speaker control without any admin or shell access, and without ever putting your owner `nsec` on household phones.
+
+## Features
+
+- **Play / Stop toggle** with live running status and active station highlight.
+- **Multi-speaker switching:** shows all configured Bluetooth speakers with live connected/offline indicators and 1-tap switching (cleanly disconnects the previous A2DP speaker before connecting the next).
+- **Synchronized volume control:** `−`/`+` buttons, slider, preset chips (`15–80 %`), optional Android hardware volume keys, and automatic volume sync on status/start/speaker switch.
+- **Dynamic stations & speakers:** fetched live over NIP-17 via `radio list` and `radio speakers`.
+
 ## Radio Plugin Text Protocol
 
-The app is backend-agnostic and communicates purely via NIP-17 DMs with any `radio` plugin supporting:
+Any custom backend implementing this plain NIP-17 text protocol works with the Android app:
 
-- `radio status` → returns running/stopped state, active station, speaker status, and `🔊 Lautstärke: <0-100> %`
-- `radio list` → returns categorized stations:
-  ```text
-  📻 Verfügbare Sender
-
-  Regional:
-  • station_id – Station Name
-  ```
-- `radio speakers` → returns configured speakers:
-  ```text
-  🔊 Konfigurierte Lautsprecher:
-  • livingroom – Living Room Speaker (AA:BB:CC:11:22:33) [verbunden] ✓
-  • kitchen – Kitchen Speaker (AA:BB:CC:44:55:66) [offline]
-  ```
+- `radio status` → state, active station, speaker status, and `🔊 Lautstärke: <0-100> %`
+- `radio list` → categorized stations (`Category:\n• <id> – <Name>`)
+- `radio speakers` → speakers (`• <id> – <Name> (<MAC>) [verbunden|offline] ✓`)
 - `radio start <id>` / `radio stop`
 - `radio louder` / `radio quieter` / `radio volume <0-100>`
 - `radio speaker <id>`
 
-## Building from Source
+## Building the Android APK from Source
 
 Requires JDK 17/21 and Android SDK (API 35):
 

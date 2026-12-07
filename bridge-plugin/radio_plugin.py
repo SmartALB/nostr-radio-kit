@@ -115,7 +115,7 @@ def main() -> int:
     output = (proc.stdout or "").strip()
     err = (proc.stderr or "").strip()
 
-    if proc.returncode == 0 and output and argv[0] in {"status", "start"} and "Lautstärke:" not in output:
+    if proc.returncode == 0 and output and argv[0] in {"status", "start", "speaker"} and "Lautstärke:" not in output:
         vol = read_current_volume_percent()
         if vol is not None:
             output = f"{output}\n🔊 Lautstärke: {vol} %"
