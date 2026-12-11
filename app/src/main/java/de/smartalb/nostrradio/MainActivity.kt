@@ -377,7 +377,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Add,
+                                            imageVector = Icons.Rounded.BluetoothSearching,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(15.dp),

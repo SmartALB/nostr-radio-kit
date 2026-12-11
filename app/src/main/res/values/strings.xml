@@ -53,8 +53,8 @@
     <string name="widget_not_configured">Configure bot npub in app</string>
     <string name="widget_failed">Send failed</string>
 
-    <string name="bt_pair_chip">Pair</string>
-    <string name="bt_dialog_title">Pair Bluetooth speaker</string>
+    <string name="bt_pair_chip">Manage</string>
+    <string name="bt_dialog_title">Manage speakers</string>
     <string name="bt_dialog_hint">Put your speaker into pairing mode, then scan for nearby devices on the Pi.</string>
     <string name="bt_scan_button">Scan for devices</string>
     <string name="bt_scanning_hint">Scanning on Pi (approx. 8 s)…</string>
