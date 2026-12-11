@@ -289,13 +289,11 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
 
     private fun applyBotReply(text: String) {
         receivedAnyBotReply = true
-        sendingTimeoutJob?.cancel()
         val parsedSpeakers = RadioStations.parseSpeakersFromBotReply(text)
         if (parsedSpeakers.isNotEmpty()) {
             _state.update { current ->
                 current.copy(
-                    isSending = false,
-                    lastError = null,
+                    lastError = current.lastError?.takeIf { it.startsWith("❌") || it.startsWith("🔒") },
                     speakers = parsedSpeakers,
                 )
             }
@@ -307,13 +305,14 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
             prefs.saveCachedStations(parsedStations)
             _state.update { current ->
                 current.copy(
-                    isSending = false,
-                    lastError = null,
+                    lastError = current.lastError?.takeIf { it.startsWith("❌") || it.startsWith("🔒") },
                     stations = parsedStations,
                 )
             }
             return
         }
+
+        sendingTimeoutJob?.cancel()
 
         val lower = text.lowercase()
         if (
@@ -372,6 +371,14 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
         }
     }
 
+    private fun replyTimeoutMsFor(subCommand: String): Long {
+        val verb = subCommand.trim().substringBefore(' ').lowercase()
+        return when (verb) {
+            "start", "speaker", "prepare" -> 30_000L
+            else -> 10_000L
+        }
+    }
+
     fun sendRadioCommand(subCommand: String, silentBusy: Boolean = false) {
         val c = client
         val targetBot = botPubkey
@@ -403,16 +410,22 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
                             lastError = context.getString(R.string.msg_no_relay_ack),
                         )
                     }
-                } else {
-                    // Safety fallback: show a clear hint if no reply arrives within 8s.
+                } else if (!silentBusy) {
+                    // Bluetooth speaker connection attempts on the backend can take up to ~25s.
+                    val timeoutMs = replyTimeoutMsFor(subCommand)
                     sendingTimeoutJob?.cancel()
                     sendingTimeoutJob = scope.launch {
-                        delay(8_000)
+                        delay(timeoutMs)
                         _state.update { cur ->
                             if (cur.isSending) {
+                                val timeoutMsg = if (receivedAnyBotReply) {
+                                    context.getString(R.string.msg_bot_reply_timeout)
+                                } else {
+                                    context.getString(R.string.msg_no_bot_reply)
+                                }
                                 cur.copy(
                                     isSending = false,
-                                    lastError = context.getString(R.string.msg_no_bot_reply),
+                                    lastError = timeoutMsg,
                                 )
                             } else {
                                 cur
