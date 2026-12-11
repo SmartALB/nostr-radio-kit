@@ -8,6 +8,7 @@
     <string name="status_connection_error">Verbindungsfehler</string>
     <string name="status_relays_connected">%1$d/%2$d Relays verbunden</string>
     <string name="status_relays_offline">Offline (0/%1$d)</string>
+    <string name="status_no_speaker_connected">Kein Bluetooth-Gerät verbunden</string>
 
     <string name="msg_setup_hint">Bitte Bot-npub in den Einstellungen (⚙️) eintragen und App-npub im Bot freischalten.</string>
     <string name="msg_connecting_relays">Verbinde mit Nostr-Relays…</string>

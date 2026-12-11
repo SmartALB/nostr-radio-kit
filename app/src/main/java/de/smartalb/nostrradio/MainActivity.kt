@@ -135,6 +135,12 @@ class MainActivity : ComponentActivity() {
         if (s.botNpub.isNotBlank() && s.connectedRelays == 0 && !s.isConnecting) {
             radioClient.connect()
         }
+        radioClient.setForegroundActive(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        radioClient.setForegroundActive(false)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -324,20 +330,50 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
 
                         if (ui.speakers.isNotEmpty() || ui.botNpub.isNotBlank()) {
                             Spacer(Modifier.height(12.dp))
+                            if (ui.speakers.isNotEmpty() && ui.speakers.none { it.connected }) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFF87171)),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = stringResource(R.string.status_no_speaker_connected),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFFF87171),
+                                    )
+                                }
+                            }
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 ui.speakers.forEach { sp ->
+                                    val dotColor = when {
+                                        sp.connected -> Color(0xFF4ADE80)
+                                        sp.selected -> Color(0xFFF87171)
+                                        else -> Color(0xFF64748B)
+                                    }
+                                    val chipBorder = when {
+                                        sp.selected && sp.connected -> BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary)
+                                        sp.selected && !sp.connected -> BorderStroke(1.2.dp, Color(0xFFF87171).copy(alpha = 0.7f))
+                                        else -> null
+                                    }
+                                    val textColor = when {
+                                        sp.selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    }.copy(alpha = if (sp.connected) 1f else 0.75f)
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = if (sp.selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                        border = if (sp.selected) {
-                                            BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary)
-                                        } else {
-                                            null
-                                        },
+                                        border = chipBorder,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
                                             .clickable { radioClient.sendRadioCommand("speaker ${sp.id}") },
@@ -350,16 +386,14 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                                 modifier = Modifier
                                                     .size(8.dp)
                                                     .clip(CircleShape)
-                                                    .background(
-                                                        if (sp.connected) Color(0xFF4ADE80) else Color(0xFF64748B),
-                                                    ),
+                                                    .background(dotColor),
                                             )
                                             Spacer(Modifier.width(7.dp))
                                             Text(
                                                 text = sp.name,
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = if (sp.selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (sp.selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                                color = textColor,
                                             )
                                         }
                                     }

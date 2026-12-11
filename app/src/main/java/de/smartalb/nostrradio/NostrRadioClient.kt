@@ -60,6 +60,7 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
     private var client: Client? = null
     private var listenerJob: Job? = null
     private var statusJob: Job? = null
+    private var speakerPollJob: Job? = null
     private var sendingTimeoutJob: Job? = null
     private var botPubkey: PublicKey? = null
     private val seenEventIds = Collections.synchronizedSet(HashSet<String>())
@@ -380,6 +381,28 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
                 },
                 activeStationName = matchedStation ?: current.activeStationName,
             )
+        }
+    }
+
+    fun setForegroundActive(active: Boolean) {
+        speakerPollJob?.cancel()
+        speakerPollJob = null
+        if (!active) return
+
+        speakerPollJob = scope.launch {
+            if (receivedAnyBotReply && client != null) {
+                val cur = _state.value
+                if (cur.connectedRelays > 0 && !cur.isSending && !cur.isScanning) {
+                    sendRadioCommand("speakers", silentBusy = true)
+                }
+            }
+            while (isActive) {
+                delay(30_000)
+                val cur = _state.value
+                if (client != null && cur.connectedRelays > 0 && !cur.isSending && !cur.isScanning) {
+                    sendRadioCommand("speakers", silentBusy = true)
+                }
+            }
         }
     }
 
