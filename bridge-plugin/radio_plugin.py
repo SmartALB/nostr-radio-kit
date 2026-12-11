@@ -21,7 +21,10 @@ USAGE = (
     "• radio louder / quieter – Lautstärke ±5 %\n"
     "• radio volume <0-100> – Lautstärke direkt setzen\n"
     "• radio speakers – Lautsprecher anzeigen\n"
-    "• radio speaker <name> – Lautsprecher wechseln"
+    "• radio speaker <name> – Lautsprecher wechseln\n"
+    "• radio scan – nach neuen Bluetooth-Geräten suchen\n"
+    "• radio pair <MAC> [Name] – Bluetooth-Lautsprecher koppeln\n"
+    "• radio unpair <name> – Lautsprecher entfernen"
 )
 
 
@@ -53,6 +56,12 @@ def parse_command(raw_args: str) -> list[str] | None:
         return ["speakers"]
     if cmd in {"speaker", "box"}:
         return ["speaker", rest] if rest else ["speakers"]
+    if cmd in {"scan", "suche", "search"} and not rest:
+        return ["scan"]
+    if cmd in {"pair", "koppeln"} and rest:
+        return ["pair", rest]
+    if cmd in {"unpair", "remove", "entfernen"} and rest:
+        return ["unpair", rest]
     return ["start", text]
 
 
@@ -99,12 +108,13 @@ def main() -> int:
     if argv is None:
         return emit({"response": USAGE})
 
+    cmd_timeout = 40 if argv[0] in {"scan", "pair"} else 25
     try:
         proc = subprocess.run(
             [str(CONTROLLER), *argv],
             capture_output=True,
             text=True,
-            timeout=25,
+            timeout=cmd_timeout,
             check=False,
         )
     except subprocess.TimeoutExpired:

@@ -36,7 +36,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BluetoothSearching
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
@@ -163,6 +165,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
     val ui by radioClient.state.collectAsState()
     val context = LocalContext.current
     var showSettings by remember { mutableStateOf(ui.botNpub.isBlank()) }
+    var showPairDialog by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableFloatStateOf(ui.volumePercent.toFloat()) }
     var expandedCategories by remember { mutableStateOf(setOf<String>()) }
 
@@ -319,7 +322,7 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                             )
                         }
 
-                        if (ui.speakers.isNotEmpty()) {
+                        if (ui.speakers.isNotEmpty() || ui.botNpub.isNotBlank()) {
                             Spacer(Modifier.height(12.dp))
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
@@ -359,6 +362,32 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                                 color = if (sp.selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.Transparent,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { showPairDialog = true },
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.bt_pair_chip),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
@@ -518,6 +547,24 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
             onRegenerateKey = {
                 radioClient.regenerateAppKey()
                 Toast.makeText(context, context.getString(R.string.toast_new_key_generated), Toast.LENGTH_LONG).show()
+            },
+        )
+    }
+
+    if (showPairDialog) {
+        BluetoothPairDialog(
+            ui = ui,
+            onDismiss = {
+                radioClient.clearScanState()
+                showPairDialog = false
+            },
+            onScan = { radioClient.scanBluetoothDevices() },
+            onPair = { mac, customName ->
+                radioClient.pairBluetoothDevice(mac, customName)
+                showPairDialog = false
+            },
+            onUnpair = { speakerId ->
+                radioClient.unpairSpeaker(speakerId)
             },
         )
     }
@@ -766,6 +813,165 @@ private fun SettingsDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.settings_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun BluetoothPairDialog(
+    ui: RadioUiState,
+    onDismiss: () -> Unit,
+    onScan: () -> Unit,
+    onPair: (mac: String, customName: String) -> Unit,
+    onUnpair: (speakerId: String) -> Unit,
+) {
+    var selectedDevice by remember(ui.discoveredDevices) { mutableStateOf<DiscoveredBluetoothDevice?>(null) }
+    var customName by remember(selectedDevice) { mutableStateOf(selectedDevice?.name.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.BluetoothSearching,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.bt_dialog_title), fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.bt_dialog_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                FilledTonalButton(
+                    onClick = onScan,
+                    enabled = !ui.isScanning,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Rounded.BluetoothSearching, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.bt_scan_button))
+                }
+
+                if (ui.isScanning) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(4.dp)),
+                    )
+                }
+
+                ui.scanStatusMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (ui.discoveredDevices.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.bt_found_devices),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ui.discoveredDevices.forEach { dev ->
+                        val isChosen = selectedDevice?.mac == dev.mac
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isChosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isChosen) BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary) else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selectedDevice = dev },
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                                Text(
+                                    text = dev.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isChosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = dev.mac,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                selectedDevice?.let { chosen ->
+                    OutlinedTextField(
+                        value = customName,
+                        onValueChange = { customName = it },
+                        label = { Text(stringResource(R.string.bt_display_name_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        onClick = { onPair(chosen.mac, customName) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.bt_pair_button))
+                    }
+                }
+
+                if (ui.speakers.size > 1) {
+                    HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.bt_configured_speakers),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    ui.speakers.forEach { sp ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = sp.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            IconButton(
+                                onClick = { onUnpair(sp.id) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = stringResource(R.string.bt_remove_speaker),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.bt_close))
             }
         },
     )

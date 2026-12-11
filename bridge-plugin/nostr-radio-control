@@ -12,8 +12,12 @@ import sys
 import time
 from pathlib import Path
 
-SPEAKERS_FILE = Path("/etc/nostr-radio/speakers.json")
+SYSTEM_SPEAKERS_FILE = Path("/etc/nostr-radio/speakers.json")
+USER_SPEAKERS_FILE = Path.home() / ".config" / "nostr-radio" / "speakers.json"
+SPEAKERS_FILE = SYSTEM_SPEAKERS_FILE
 STATIONS_FILE = Path("/etc/nostr-radio/stations.json")
+MAC_RE = re.compile(r"^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$")
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 SERVICE = "nostr-radio.service"
 RUNTIME_DIR = f"/run/user/{os.getuid()}"
 CURRENT_STATION_FILE = Path(RUNTIME_DIR) / "nostr-radio-station.json"
@@ -100,14 +104,21 @@ class SpeakerUnavailable(RuntimeError):
     """No configured speaker is switched on, in range or has an audio sink."""
 
 
+def active_speakers_file() -> Path:
+    if USER_SPEAKERS_FILE.is_file():
+        return USER_SPEAKERS_FILE
+    return SYSTEM_SPEAKERS_FILE
+
+
 def load_speakers_config() -> tuple[str, dict[str, dict[str, object]]]:
-    if not SPEAKERS_FILE.is_file():
+    cfg_file = active_speakers_file()
+    if not cfg_file.is_file():
         raise RuntimeError(
-            f"Missing {SPEAKERS_FILE}. Copy speakers.example.json and add your paired Bluetooth speaker MAC(s)."
+            f"Missing {cfg_file}. Copy speakers.example.json and add your paired Bluetooth speaker MAC(s)."
         )
-    parsed = json.loads(SPEAKERS_FILE.read_text(encoding="utf-8"))
+    parsed = json.loads(cfg_file.read_text(encoding="utf-8"))
     if not isinstance(parsed, dict) or not isinstance(parsed.get("speakers"), dict) or not parsed["speakers"]:
-        raise RuntimeError(f"Invalid {SPEAKERS_FILE}: expected non-empty 'speakers' object.")
+        raise RuntimeError(f"Invalid {cfg_file}: expected non-empty 'speakers' object.")
     speakers: dict[str, dict[str, object]] = {}
     for key, raw in parsed["speakers"].items():
         if not isinstance(raw, dict) or not raw.get("mac"):
@@ -120,11 +131,44 @@ def load_speakers_config() -> tuple[str, dict[str, dict[str, object]]]:
             "aliases": [str(a).strip() for a in (raw.get("aliases") or []) if str(a).strip()],
         }
     if not speakers:
-        raise RuntimeError(f"No valid speakers found in {SPEAKERS_FILE}.")
+        raise RuntimeError(f"No valid speakers found in {cfg_file}.")
     default_key = str(parsed.get("default") or "").strip().casefold()
     if default_key not in speakers:
         default_key = next(iter(speakers))
     return default_key, speakers
+
+
+def save_speakers_config(default_key: str, speakers: dict[str, dict[str, object]]) -> None:
+    USER_SPEAKERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "default": default_key,
+        "speakers": {
+            k: {
+                "name": str(sp["name"]),
+                "mac": str(sp["mac"]).upper(),
+                "aliases": list(sp.get("aliases") or []),
+            }
+            for k, sp in speakers.items()
+        },
+    }
+    tmp = USER_SPEAKERS_FILE.with_name(f"{USER_SPEAKERS_FILE.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, USER_SPEAKERS_FILE)
+
+
+def slugify_speaker_key(name: str, existing: set[str]) -> str:
+    base = re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")
+    if not base:
+        base = "speaker"
+    if len(base) > 24:
+        base = base[:24].rstrip("-") or "speaker"
+    candidate = base
+    suffix = 2
+    while candidate in existing:
+        candidate = f"{base}-{suffix}"
+        suffix += 1
+    return candidate
 
 
 def selected_speaker_key() -> str:
@@ -214,6 +258,144 @@ def run(args: list[str], *, timeout: float = 20, check: bool = False) -> subproc
 def is_mac_connected(mac: str) -> bool:
     out = run(["bluetoothctl", "info", mac], timeout=10).stdout
     return re.search(r"^\s*Connected:\s+yes\s*$", out, re.MULTILINE) is not None
+
+
+def is_mac_paired(mac: str) -> bool:
+    out = run(["bluetoothctl", "info", mac], timeout=10).stdout
+    return re.search(r"^\s*Paired:\s+yes\s*$", out, re.MULTILINE) is not None
+
+
+def device_name_for_mac(mac: str) -> str:
+    out = ANSI_RE.sub("", run(["bluetoothctl", "info", mac], timeout=10).stdout)
+    for field in ("Alias", "Name"):
+        match = re.search(rf"^\s*{field}:\s+(.+?)\s*$", out, re.MULTILINE)
+        if match and match.group(1).strip():
+            return match.group(1).strip()
+    return mac
+
+
+def looks_like_mac_name(name: str) -> bool:
+    return MAC_RE.fullmatch(name.strip().replace("-", ":")) is not None
+
+
+def scan_speakers(duration_sec: int = 8) -> str:
+    configured_macs: set[str] = set()
+    try:
+        _, speakers = load_speakers_config()
+        configured_macs = {str(sp["mac"]).upper() for sp in speakers.values()}
+    except RuntimeError:
+        pass
+
+    try:
+        run(["bluetoothctl", "--timeout", str(duration_sec), "scan", "on"], timeout=duration_sec + 6)
+    except subprocess.TimeoutExpired:
+        pass
+
+    raw_devices = ANSI_RE.sub("", run(["bluetoothctl", "devices"], timeout=10).stdout)
+    found: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for line in raw_devices.splitlines():
+        match = re.search(r"Device\s+([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})\s+(.+)", line)
+        if not match:
+            continue
+        mac = match.group(1).upper()
+        name = match.group(2).strip()
+        if mac in seen or mac in configured_macs:
+            continue
+        if not name or looks_like_mac_name(name):
+            continue
+        seen.add(mac)
+        found.append((mac, name))
+
+    if not found:
+        return (
+            "🔍 Keine neuen Bluetooth-Geräte gefunden.\n"
+            "Bitte den Lautsprecher in den Pairing-Modus setzen und erneut suchen."
+        )
+
+    lines = ["🔍 Gefundene Bluetooth-Geräte:"]
+    for mac, name in found[:20]:
+        lines.append(f"• {mac} – {name}")
+    lines.append("\nKoppeln: radio pair <MAC> [Name]")
+    return "\n".join(lines)
+
+
+def pair_speaker(arg_text: str) -> str:
+    parts = arg_text.strip().split(None, 1)
+    if not parts:
+        raise RuntimeError("Bitte MAC-Adresse angeben: radio pair <MAC> [Name]")
+    mac = parts[0].strip().upper()
+    if not MAC_RE.fullmatch(mac):
+        raise RuntimeError("Ungültige Bluetooth-MAC-Adresse. Beispiel: radio pair AA:BB:CC:DD:EE:FF Mein Lautsprecher")
+    custom_name = parts[1].strip() if len(parts) > 1 else ""
+
+    if not is_mac_paired(mac):
+        pair_res = run(["bluetoothctl", "--agent", "NoInputNoOutput", "pair", mac], timeout=20)
+        if pair_res.returncode != 0 and "unknown option" in pair_res.stdout.casefold():
+            pair_res = run(["bluetoothctl", "pair", mac], timeout=20)
+        if pair_res.returncode != 0 and not is_mac_paired(mac):
+            raise SpeakerUnavailable(
+                f"Koppeln mit {mac} fehlgeschlagen. Bitte prüfen, ob das Gerät im Pairing-Modus ist."
+            )
+
+    run(["bluetoothctl", "trust", mac], timeout=10)
+    name = custom_name or device_name_for_mac(mac)
+
+    try:
+        default_key, speakers = load_speakers_config()
+    except RuntimeError:
+        default_key, speakers = "", {}
+
+    existing_key = next((k for k, sp in speakers.items() if str(sp["mac"]).upper() == mac), None)
+    if existing_key is not None:
+        key = existing_key
+        if custom_name:
+            speakers[key]["name"] = custom_name
+    else:
+        key = slugify_speaker_key(name, set(speakers.keys()))
+        speakers[key] = {
+            "key": key,
+            "name": name,
+            "mac": mac,
+            "aliases": [name] if name.casefold() != key else [],
+        }
+
+    if not default_key or default_key not in speakers:
+        default_key = key
+    save_speakers_config(default_key, speakers)
+    save_selected_speaker(key)
+
+    disconnect_other_speakers(key)
+    try:
+        sink = connect_and_select_sink(speakers[key])
+        return f"🔊 Lautsprecher „{speakers[key]['name']}“ gekoppelt und verbunden (Ausgang {sink})."
+    except SpeakerUnavailable:
+        return (
+            f"🔊 Lautsprecher „{speakers[key]['name']}“ gekoppelt und gespeichert, "
+            "aber aktuell noch nicht als Audioausgang verbunden."
+        )
+
+
+def unpair_speaker(query: str) -> str:
+    if not query.strip():
+        raise RuntimeError("Bitte Lautsprecher angeben: radio unpair <Name>")
+    key = resolve_speaker(query)
+    default_key, speakers = load_speakers_config()
+    if len(speakers) <= 1:
+        raise RuntimeError("Der letzte verbleibende Lautsprecher kann nicht entfernt werden.")
+    removed = speakers.pop(key)
+    mac = str(removed["mac"])
+    name = str(removed["name"])
+
+    if default_key == key:
+        default_key = next(iter(speakers))
+    save_speakers_config(default_key, speakers)
+    if selected_speaker_key() not in speakers:
+        save_selected_speaker(default_key)
+
+    run(["bluetoothctl", "disconnect", mac], timeout=10)
+    run(["bluetoothctl", "remove", mac], timeout=10)
+    return f"🗑️ Lautsprecher „{name}“ entfernt."
 
 
 def find_sink_for_mac(mac: str) -> int | None:
@@ -480,12 +662,16 @@ def main() -> int:
         "list": station_list,
         "speakers": speaker_list,
         "speaker": lambda: select_speaker(arg_text),
+        "scan": scan_speakers,
+        "pair": lambda: pair_speaker(arg_text),
+        "unpair": lambda: unpair_speaker(arg_text),
         "play": play,
     }
-    accepts_argument = action in {"start", "volume", "speaker"}
-    if action not in actions or (not accepts_argument and arg_text) or (action == "volume" and not arg_text):
+    accepts_argument = action in {"start", "volume", "speaker", "pair", "unpair"}
+    requires_argument = action in {"volume", "pair", "unpair"}
+    if action not in actions or (not accepts_argument and arg_text) or (requires_argument and not arg_text):
         print(
-            "Nutzung: nostr-radio-control {start [sender]|stop|status|louder|quieter|volume 0-100|list|speakers|speaker [name]}",
+            "Nutzung: nostr-radio-control {start [sender]|stop|status|louder|quieter|volume 0-100|list|speakers|speaker [name]|scan|pair <mac> [name]|unpair <name>}",
             file=sys.stderr,
         )
         return 2

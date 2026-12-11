@@ -46,6 +46,9 @@ data class RadioUiState(
     val lastError: String? = null,
     val stations: List<RadioStation> = RadioStations.defaults,
     val speakers: List<RadioSpeaker> = emptyList(),
+    val discoveredDevices: List<DiscoveredBluetoothDevice> = emptyList(),
+    val isScanning: Boolean = false,
+    val scanStatusMessage: String? = null,
 )
 
 class NostrRadioClient(private val context: Context, private val prefs: RadioPrefs) {
@@ -314,13 +317,31 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
 
         sendingTimeoutJob?.cancel()
 
+        if (RadioStations.isScanReply(text)) {
+            val found = RadioStations.parseDiscoveredDevicesFromBotReply(text)
+            _state.update { current ->
+                current.copy(
+                    isSending = false,
+                    isScanning = false,
+                    discoveredDevices = found,
+                    scanStatusMessage = if (found.isEmpty()) text else null,
+                    lastError = null,
+                )
+            }
+            return
+        }
+
         val lower = text.lowercase()
         if (
             lower.contains("lautsprecher gewechselt") ||
             lower.contains("lautsprecher auf") ||
+            lower.contains("gekoppelt") ||
+            lower.contains("entfernt") ||
             lower.contains("nicht erreichbar") ||
             lower.contains("läuft über") ||
             lower.contains("switched speaker") ||
+            lower.contains("paired") ||
+            lower.contains("removed") ||
             lower.contains("not reachable") ||
             lower.contains("playing on")
         ) {
@@ -348,6 +369,7 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
         _state.update { current ->
             current.copy(
                 isSending = false,
+                isScanning = false,
                 lastMessage = text,
                 lastError = if (text.startsWith("❌") || text.startsWith("🔒")) text else null,
                 volumePercent = parsedVol ?: current.volumePercent,
@@ -371,9 +393,48 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
         }
     }
 
+    fun scanBluetoothDevices() {
+        _state.update {
+            it.copy(
+                isScanning = true,
+                discoveredDevices = emptyList(),
+                scanStatusMessage = context.getString(R.string.bt_scanning_hint),
+            )
+        }
+        sendRadioCommand("scan")
+    }
+
+    fun pairBluetoothDevice(mac: String, customName: String = "") {
+        val cleanMac = mac.trim().uppercase()
+        val cleanName = customName.trim()
+        val cmd = if (cleanName.isNotEmpty()) "pair $cleanMac $cleanName" else "pair $cleanMac"
+        _state.update {
+            it.copy(
+                isScanning = false,
+                scanStatusMessage = null,
+                discoveredDevices = it.discoveredDevices.filterNot { d -> d.mac.equals(cleanMac, ignoreCase = true) },
+            )
+        }
+        sendRadioCommand(cmd)
+    }
+
+    fun unpairSpeaker(speakerId: String) {
+        sendRadioCommand("unpair ${speakerId.trim()}")
+    }
+
+    fun clearScanState() {
+        _state.update {
+            it.copy(
+                isScanning = false,
+                scanStatusMessage = null,
+            )
+        }
+    }
+
     private fun replyTimeoutMsFor(subCommand: String): Long {
         val verb = subCommand.trim().substringBefore(' ').lowercase()
         return when (verb) {
+            "scan", "pair" -> 45_000L
             "start", "speaker", "prepare" -> 30_000L
             else -> 10_000L
         }
@@ -425,6 +486,8 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
                                 }
                                 cur.copy(
                                     isSending = false,
+                                    isScanning = false,
+                                    scanStatusMessage = if (cur.isScanning) timeoutMsg else cur.scanStatusMessage,
                                     lastError = timeoutMsg,
                                 )
                             } else {

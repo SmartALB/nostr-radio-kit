@@ -52,4 +52,16 @@
     <string name="widget_sent">Gesendet: %1$s</string>
     <string name="widget_not_configured">Bot-npub in App eintragen</string>
     <string name="widget_failed">Senden fehlgeschlagen</string>
+
+    <string name="bt_pair_chip">Koppeln</string>
+    <string name="bt_dialog_title">Bluetooth-Box koppeln</string>
+    <string name="bt_dialog_hint">Setze die Box in den Pairing-Modus und starte dann die Suche auf dem Pi.</string>
+    <string name="bt_scan_button">Nach Geräten suchen</string>
+    <string name="bt_scanning_hint">Suche auf dem Pi läuft (ca. 8 s)…</string>
+    <string name="bt_found_devices">Gefundene Geräte</string>
+    <string name="bt_display_name_label">Anzeigename (optional)</string>
+    <string name="bt_pair_button">Koppeln</string>
+    <string name="bt_configured_speakers">Konfigurierte Lautsprecher</string>
+    <string name="bt_remove_speaker">Entfernen</string>
+    <string name="bt_close">Schließen</string>
 </resources>

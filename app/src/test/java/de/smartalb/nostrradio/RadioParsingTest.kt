@@ -104,4 +104,27 @@ class RadioParsingTest {
         assertTrue(parsed[0].selected)
         assertFalse(parsed[1].connected)
     }
+
+    @Test
+    fun parsesDiscoveredBluetoothDevicesFromScanReply() {
+        val reply = """
+            🔍 Gefundene Bluetooth-Geräte:
+            • AA:BB:CC:11:22:33 – JBL Flip 6
+            • de:ad:be:ef:00:01 - Bose SoundLink Mini
+
+            Koppeln: radio pair <MAC> [Name]
+        """.trimIndent()
+
+        assertTrue(RadioStations.isScanReply(reply))
+        val devices = RadioStations.parseDiscoveredDevicesFromBotReply(reply)
+        assertEquals(2, devices.size)
+        assertEquals("AA:BB:CC:11:22:33", devices[0].mac)
+        assertEquals("JBL Flip 6", devices[0].name)
+        assertEquals("DE:AD:BE:EF:00:01", devices[1].mac)
+        assertEquals("Bose SoundLink Mini", devices[1].name)
+
+        val emptyReply = "🔍 Keine neuen Bluetooth-Geräte gefunden.\nBitte den Lautsprecher in den Pairing-Modus setzen."
+        assertTrue(RadioStations.isScanReply(emptyReply))
+        assertTrue(RadioStations.parseDiscoveredDevicesFromBotReply(emptyReply).isEmpty())
+    }
 }

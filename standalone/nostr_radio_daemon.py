@@ -66,7 +66,7 @@ def run_radio_plugin(plugin_bin: Path, trigger: str, args: str, request_id: str)
             input=envelope,
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=45,
             check=False,
         )
     except subprocess.TimeoutExpired:

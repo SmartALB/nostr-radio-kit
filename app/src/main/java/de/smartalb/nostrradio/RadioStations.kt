@@ -16,6 +16,11 @@ data class RadioSpeaker(
     val selected: Boolean,
 )
 
+data class DiscoveredBluetoothDevice(
+    val mac: String,
+    val name: String,
+)
+
 object RadioStations {
     val defaults: List<RadioStation> = listOf(
         RadioStation("kiepenkerl", "Radio Kiepenkerl", "Regional"),
@@ -37,6 +42,27 @@ object RadioStations {
 
     private val bulletRegex = Regex("""^[•*-]\s*([A-Za-z0-9_.-]+)\s*[–—-]\s*(.+)$""")
     private val speakerRegex = Regex("""^[•*-]\s*([A-Za-z0-9_.-]+)\s*[–—-]\s*(.+?)\s*\(([0-9A-Fa-f:]{17})\)\s*\[([^\]]+)](\s*✓)?$""")
+    private val discoveredDeviceRegex = Regex("""^[•*-]\s*([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})\s*[–—-]\s*(.+)$""")
+
+    fun isScanReply(text: String): Boolean =
+        text.contains("Gefundene Bluetooth-Geräte", ignoreCase = true) ||
+            text.contains("Found Bluetooth devices", ignoreCase = true) ||
+            text.contains("Keine neuen Bluetooth-Geräte gefunden", ignoreCase = true) ||
+            text.contains("No new Bluetooth devices found", ignoreCase = true)
+
+    fun parseDiscoveredDevicesFromBotReply(text: String): List<DiscoveredBluetoothDevice> {
+        if (!isScanReply(text)) return emptyList()
+        val result = mutableListOf<DiscoveredBluetoothDevice>()
+        for (rawLine in text.lines()) {
+            val match = discoveredDeviceRegex.matchEntire(rawLine.trim()) ?: continue
+            val mac = match.groupValues[1].trim().uppercase()
+            val name = match.groupValues[2].trim()
+            if (name.isNotEmpty()) {
+                result.add(DiscoveredBluetoothDevice(mac = mac, name = name))
+            }
+        }
+        return result
+    }
 
     fun parseSpeakersFromBotReply(text: String): List<RadioSpeaker> {
         val hasHeader = text.contains("Konfigurierte Lautsprecher", ignoreCase = true) ||
