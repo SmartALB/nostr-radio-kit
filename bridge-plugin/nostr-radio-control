@@ -613,6 +613,18 @@ def prepare() -> str:
     )
 
 
+def disconnect_speaker(query: str = "") -> str:
+    _, speakers = load_speakers_config()
+    key = resolve_speaker(query) if query.strip() else selected_speaker_key()
+    sp = speakers[key]
+    mac = str(sp["mac"])
+    name = str(sp["name"])
+    if service_state() == "active":
+        run(["systemctl", "--user", "stop", SERVICE], timeout=15)
+    run(["bluetoothctl", "disconnect", mac], timeout=10)
+    return f"🔌 {name} getrennt."
+
+
 def select_speaker(query: str) -> str:
     if not query:
         return speaker_list()
@@ -775,16 +787,17 @@ def main() -> int:
         "list": station_list,
         "speakers": speaker_list,
         "speaker": lambda: select_speaker(arg_text),
+        "disconnect": lambda: disconnect_speaker(arg_text),
         "scan": scan_speakers,
         "pair": lambda: pair_speaker(arg_text),
         "unpair": lambda: unpair_speaker(arg_text),
         "play": play,
     }
-    accepts_argument = action in {"start", "volume", "speaker", "pair", "unpair"}
+    accepts_argument = action in {"start", "volume", "speaker", "disconnect", "pair", "unpair"}
     requires_argument = action in {"volume", "pair", "unpair"}
     if action not in actions or (not accepts_argument and arg_text) or (requires_argument and not arg_text):
         print(
-            "Nutzung: nostr-radio-control {start [sender]|stop|status|louder|quieter|volume 0-100|list|speakers|speaker [name]|scan|pair <mac> [name]|unpair <name>}",
+            "Nutzung: nostr-radio-control {start [sender]|stop|status|louder|quieter|volume 0-100|list|speakers|speaker [name]|disconnect [name]|scan|pair <mac> [name]|unpair <name>}",
             file=sys.stderr,
         )
         return 2

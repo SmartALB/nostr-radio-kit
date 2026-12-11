@@ -376,7 +376,13 @@ private fun RadioRemoteScreen(radioClient: NostrRadioClient) {
                                         border = chipBorder,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(12.dp))
-                                            .clickable { radioClient.sendRadioCommand("speaker ${sp.id}") },
+                                            .clickable {
+                                                if (sp.connected) {
+                                                    radioClient.sendRadioCommand("disconnect ${sp.id}")
+                                                } else {
+                                                    radioClient.sendRadioCommand("speaker ${sp.id}")
+                                                }
+                                            },
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,

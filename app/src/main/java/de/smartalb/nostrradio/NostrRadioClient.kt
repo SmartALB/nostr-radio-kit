@@ -338,11 +338,13 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
             lower.contains("lautsprecher auf") ||
             lower.contains("gekoppelt") ||
             lower.contains("entfernt") ||
+            lower.contains("getrennt") ||
             lower.contains("nicht erreichbar") ||
             lower.contains("läuft über") ||
             lower.contains("switched speaker") ||
             lower.contains("paired") ||
             lower.contains("removed") ||
+            lower.contains("disconnected") ||
             lower.contains("not reachable") ||
             lower.contains("playing on")
         ) {
@@ -357,6 +359,8 @@ class NostrRadioClient(private val context: Context, private val prefs: RadioPre
 
         val isStopped = lower.contains("gestoppt") ||
             lower.contains("stopped") ||
+            lower.contains("getrennt") ||
+            lower.contains("disconnected") ||
             lower.contains("fehler") ||
             lower.contains("error") ||
             lower.contains("nicht erreichbar") ||

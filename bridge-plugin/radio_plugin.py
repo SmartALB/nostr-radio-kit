@@ -22,6 +22,7 @@ USAGE = (
     "• radio volume <0-100> – Lautstärke direkt setzen\n"
     "• radio speakers – Lautsprecher anzeigen\n"
     "• radio speaker <name> – Lautsprecher wechseln\n"
+    "• radio disconnect [name] – Bluetooth-Lautsprecher trennen\n"
     "• radio scan – nach neuen Bluetooth-Geräten suchen\n"
     "• radio pair <MAC> [Name] – Bluetooth-Lautsprecher koppeln\n"
     "• radio unpair <name> – Lautsprecher entfernen"
@@ -56,6 +57,8 @@ def parse_command(raw_args: str) -> list[str] | None:
         return ["speakers"]
     if cmd in {"speaker", "box"}:
         return ["speaker", rest] if rest else ["speakers"]
+    if cmd in {"disconnect", "trennen"}:
+        return ["disconnect", rest] if rest else ["disconnect"]
     if cmd in {"scan", "suche", "search"} and not rest:
         return ["scan"]
     if cmd in {"pair", "koppeln"} and rest:
