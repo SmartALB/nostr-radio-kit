@@ -5,5 +5,5 @@
   "executable": "radio_plugin.py",
   "triggers": ["radio", "/radio"],
   "requires_totp": false,
-  "timeout_seconds": 30
+  "timeout_seconds": 45
 }
