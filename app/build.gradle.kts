@@ -12,8 +12,8 @@ android {
         applicationId = "de.smartalb.nostrradio"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.3.3"
+        versionCode = 17
+        versionName = "1.3.4"
     }
 
     signingConfigs {
